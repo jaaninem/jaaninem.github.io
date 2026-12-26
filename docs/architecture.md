@@ -48,6 +48,7 @@ Listeners that belong to a project or to a single image are attached through an 
 - `#image-container` is absolutely inset to match that padding and centres its content. It is raised by half the counter band (`--photo-index-band`) so the photo is centred between the panel top and the top of the counter, which is the lower edge of the photo index. `#featured-image` scales with `max-width` and `max-height` at 100%, keeping its own aspect ratio.
 - The counter sits at the bottom-right of the panel; the photo description sits under the image container. The neighbour peek strips share the photo's vertical centre.
 - The info view hides the counter, so `#main-display.info-active` sets `--photo-index-band` to `0px` and the photo centres in the whole panel.
+- The About button uses the real `SilkaMono-Bold` face. `SilkaMono` registers only Regular, so the other labels that ask for `font-weight: bold` still render with the browser's synthetic bold.
 
 ### Mobile (max-width: 768px)
 
@@ -124,6 +125,8 @@ Each side of the featured photo has a strip of faint thumbnails for the neighbou
 | `i` key | Page | Open the selected project's information |
 | Double-click, `f` | Photo panel | Toggle fullscreen |
 | `Escape` | Page | Leave fullscreen, or close the info view |
+| Swipe down on info panel | Phone info view | Close it when the reading text is at the top; otherwise scroll the text |
+| Tap outside the reading column | Phone info view | Close it (photo panel above or panel margin outside the text and Back) |
 
 Gallery names are activated on `touchend` as well as on `click`. iOS Safari can suppress the first click after a swipe, so a tap that moves less than 8 px selects the gallery directly from the touch event. A click on the already-active gallery is a no-op, so it cannot reinitialize the gallery that is already on screen. Project swipes ignore gestures that start in the nav, so a gallery-name tap cannot also move the project list.
 
@@ -135,9 +138,10 @@ About and a project's information share one panel, so the two reading tasks beha
 - The panel adds `info-active` to the gallery and photo panels, fades out the wheel, the nav, the counter, the photo description and the peek strips, and fades in the Back button. The photo itself stays visible at every viewport so the note keeps its context.
 - On desktop the gallery widens to `clamp(360px, 45vw, 640px)` (`--gallery-container-info-width`) and the photo panel fills the remaining width; both stay visible.
 - On mobile the gallery takes the bottom `60dvh` (`--gallery-container-info-mobile-height`) and the photo panel the remaining `40dvh` above it, so the selected photo stays visible while reading. Only the gallery dimension is animated; the photo panel follows through flex.
+- On phones the info view also closes on a downward swipe of the panel once the active text is at `scrollTop: 0` (`INFO_DISMISS_SWIPE`, 60 px; while scrolled, the same drag scrolls the text), or on a tap outside the active `.info-content` and Back (`TAP_SLOP`, 10 px), meaning the photo panel above or the panel margin outside the reading column. Both are detected on `touchend` so iOS click suppression does not swallow them. Taps inside the text, links and Back behave as before.
 - Back sits at the top-left of the desktop panel and at the bottom-left on mobile, in the About button's place. With `Escape` it closes the view. Focus moves into the text on open. On close it returns to the control that opened the view, or to the element focused before the `i` shortcut; the shortcut never moves focus to the project's `i` marker. The wheel is re-measured on close because it was hidden.
 - Pressing `i` opens the selected project's note without selecting its marker. Modifier combinations and fullscreen are left alone.
-- While the view is open, project and photo navigation inputs are ignored and the text scrolls natively (`overflow-y: auto`, `touch-action: pan-y`).
+- While the view is open, project and photo navigation inputs, including horizontal touch swipes on the photo, are ignored and the text scrolls natively (`overflow-y: auto`, `touch-action: pan-y`).
 
 ### Info view motion
 

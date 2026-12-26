@@ -173,6 +173,184 @@ def test_info_view_mobile_layout() -> None:
     print("all mobile info view layout checks passed")
 
 
+def test_about_button_uses_real_bold_face() -> None:
+    """About must use the bundled bold face, not browser-synthesised bold."""
+    if not find_browser():
+        skip_without_browser()
+
+    with BrowserSession(ROOT, PHONE_WIDTH, PHONE_HEIGHT) as session:
+        session.set_viewport(PHONE_WIDTH, PHONE_HEIGHT, mobile=True)
+        observed = session.js("""(async () => {
+            await document.fonts.load('1em "SilkaMono-Bold"');
+            await document.fonts.ready;
+            const about = document.getElementById('about');
+            const style = getComputedStyle(about);
+            const boldFace = [...document.fonts].find(font =>
+                font.family.replace(/["']/g, '') === 'SilkaMono-Bold');
+            return {
+                fontFamily: style.fontFamily,
+                fontWeight: style.fontWeight,
+                boldStatus: boldFace ? boldFace.status : null,
+            };
+        })()""")
+        family = observed["fontFamily"].split(",")[0].strip().strip("\"'")
+        assert family == "SilkaMono-Bold", (
+            f"About should use the real bold family: {observed}"
+        )
+        assert observed["fontWeight"] == "400", (
+            "the bold face already carries its weight; asking for bold again synthesises more"
+        )
+        assert observed["boldStatus"] == "loaded", (
+            f"the SilkaMono-Bold face should be loaded: {observed}"
+        )
+        assert not session.exceptions, f"the page raised errors: {session.exceptions}"
+
+    print("about button bold face checks passed")
+
+
+def info_panel_centre(session: BrowserSession) -> dict[str, float]:
+    """Centre of the bottom gallery/info panel, in page coordinates."""
+    return session.js("""(() => {
+        const box = document.getElementById('gallery-container').getBoundingClientRect();
+        return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    })()""")
+
+
+def photo_panel_centre(session: BrowserSession) -> dict[str, float]:
+    """Centre of the photo panel above the mobile info panel."""
+    return session.js("""(() => {
+        const box = document.getElementById('main-display').getBoundingClientRect();
+        return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    })()""")
+
+
+def about_text_point(session: BrowserSession) -> dict[str, float]:
+    """A point inside the visible About reading column."""
+    return session.js("""(() => {
+        const box = document.getElementById('about-text').getBoundingClientRect();
+        return { x: box.left + box.width / 2, y: box.top + 40 };
+    })()""")
+
+
+def test_info_view_mobile_dismissal() -> None:
+    """Phones close the info view by swiping down at the top or touching outside."""
+    if not find_browser():
+        skip_without_browser()
+
+    with BrowserSession(ROOT, PHONE_WIDTH, PHONE_HEIGHT) as session:
+        session.set_viewport(PHONE_WIDTH, PHONE_HEIGHT, mobile=True)
+        session.wait(400)
+
+        def open_about() -> None:
+            session.js("document.getElementById('about').click()")
+            session.wait(800)
+            assert state(session)["info"] is True, "About should open the info view"
+
+        # A tap inside the reading column must not dismiss it.
+        open_about()
+        point = about_text_point(session)
+        session.touch_tap(point["x"], point["y"])
+        session.wait(400)
+        assert state(session)["info"] is True, (
+            "tapping the About text should keep the info view open"
+        )
+
+        # A short drag does not cross the dismiss threshold.
+        panel = info_panel_centre(session)
+        session.touch_swipe(panel["x"], panel["y"], 0, 30)
+        session.wait(300)
+        assert state(session)["info"] is True, (
+            "a short downward drag should not dismiss the info view"
+        )
+
+        # A downward swipe from the top of the panel closes it.
+        session.touch_swipe(panel["x"], panel["y"], 0, 120)
+        session.wait(800)
+        assert state(session)["info"] is False, (
+            "swiping the info panel down should close it"
+        )
+
+        # A tap on the photo panel above the reading panel closes it.
+        open_about()
+        photo = photo_panel_centre(session)
+        session.touch_tap(photo["x"], photo["y"])
+        session.wait(800)
+        assert state(session)["info"] is False, (
+            "tapping the photo outside the info panel should close it"
+        )
+
+        # Photo swipes are locked while reading; the view stays open and the
+        # slide does not change.
+        open_about()
+        counter = session.js("document.getElementById('image-counter').textContent")
+        photo = photo_panel_centre(session)
+        session.touch_swipe(photo["x"], photo["y"], -100, 0)
+        session.wait(400)
+        assert state(session)["info"] is True, (
+            "a horizontal photo swipe should not close the info view"
+        )
+        assert session.js("document.getElementById('image-counter').textContent") == counter, (
+            "photo swipes should be ignored while the info view is open"
+        )
+        panel = info_panel_centre(session)
+        session.touch_swipe(panel["x"], panel["y"], 0, 120)
+        session.wait(800)
+        assert state(session)["info"] is False, "swipe down should close the view"
+
+        # A long, scrolled note scrolls on a downward drag instead of closing.
+        open_about()
+        scrollable = session.js("""(() => {
+            const about = document.getElementById('about-text');
+            about.innerHTML = 'Long about line<br>'.repeat(120);
+            return { clientHeight: about.clientHeight, scrollHeight: about.scrollHeight };
+        })()""")
+        assert scrollable["scrollHeight"] > scrollable["clientHeight"], (
+            f"the About text should be scrollable for this check: {scrollable}"
+        )
+        session.js("document.getElementById('about-text').scrollTop = 80")
+        session.wait(50)
+        point = about_text_point(session)
+        session.touch_swipe(point["x"], point["y"], 0, 120)
+        session.wait(400)
+        assert state(session)["info"] is True, (
+            "swiping down while the text is scrolled should scroll it, not close"
+        )
+        session.js("document.getElementById('about-text').scrollTop = 0")
+        session.wait(50)
+        session.touch_swipe(point["x"], point["y"], 0, 120)
+        session.wait(800)
+        assert state(session)["info"] is False, (
+            "swiping down once the text reaches the top should close it"
+        )
+
+        # On a wider phone panel, tapping the margin outside the reading column
+        # also closes it.
+        session.set_viewport(700, 844, mobile=True)
+        session.wait(400)
+        open_about()
+        margin = session.js("""(() => {
+            const panel = document.getElementById('gallery-container').getBoundingClientRect();
+            const content = document.getElementById('about-text').getBoundingClientRect();
+            return {
+                x: panel.left + 10,
+                y: panel.top + panel.height / 2,
+                contentLeft: content.left,
+            };
+        })()""")
+        assert margin["contentLeft"] > margin["x"] + 10, (
+            f"the panel margin should be outside the reading column: {margin}"
+        )
+        session.touch_tap(margin["x"], margin["y"])
+        session.wait(800)
+        assert state(session)["info"] is False, (
+            "tapping the panel margin outside the text should close it"
+        )
+
+        assert not session.exceptions, f"the page raised errors: {session.exceptions}"
+
+    print("all mobile info view dismissal checks passed")
+
+
 def note_line_count(session: BrowserSession, text: str) -> int:
     """Render ``text`` in the project note and return its rendered line count."""
     return session.js(f"""(() => {{
@@ -410,3 +588,5 @@ if __name__ == "__main__":
     test_info_view_transition()
     test_project_note_line_breaks()
     test_info_view_mobile_layout()
+    test_about_button_uses_real_bold_face()
+    test_info_view_mobile_dismissal()

@@ -509,6 +509,11 @@ body {
 .gallery-nav-btn.about-btn {
     margin-right: auto; /* keep About pinned left, push the gallery names right */
     flex-shrink: 0;
+    /* SilkaMono only registers the regular face; the real bold face is its own
+       family. Use it directly and drop the bold request so the browser does not
+       synthesise extra weight on top of it. */
+    font-family: "SilkaMono-Bold", "SilkaMono", sans-serif;
+    font-weight: normal;
 }
 
 .gallery-nav-btn.gallery-btn {

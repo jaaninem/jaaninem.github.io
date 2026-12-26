@@ -128,7 +128,8 @@ These are constants in `assets/scripts/script.js`, not user-facing settings:
 | Image wheel threshold | `100` px | Accumulated wheel distance before a slide change |
 | Image swipe threshold | `50` px | Horizontal swipe distance on the photo |
 | Project swipe threshold | `30` px | Vertical swipe distance on the gallery panel |
-| Tap threshold | `10` px | Below this a touch is a tap, not a project swipe |
+| Tap threshold | `10` px | Below this a touch is a tap, not a project or info-view swipe; also the movement allowed for a tap outside the phone info panel |
+| Info dismiss swipe (`INFO_DISMISS_SWIPE`) | `60` px | Downward drag from the top of the phone info text that closes the info view |
 | Gallery tap slop | `8` px | Maximum finger movement for a gallery-name tap; larger movements scroll the name row instead |
 | Peek edge inset (`PEEK_EDGE`) | `2` px | Minimum distance between a strip and the panel edge |
 | Peek strip cap (`PEEK_MAX`) | `5` | Maximum thumbnails per side, at every viewport |

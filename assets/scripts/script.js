@@ -228,6 +228,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (event.propertyName === 'transform') projectGallery.classList.remove('sliding');
         });
 
+        // Touch gesture thresholds and the mobile breakpoint shared with the CSS.
+        const TAP_SLOP = 10; // px, movement below this counts as a tap
+        const INFO_DISMISS_SWIPE = 60; // px downward drag that closes the phone info view
+        const mobileInfoQuery = window.matchMedia('(max-width: 768px)');
+
         // Horizontal swipe on the featured image (touch)
         // Bound once, so it always targets the current project via imageNav hooks.
         // Declared before updateProject() so the hooks can be assigned there.
@@ -255,6 +260,14 @@ document.addEventListener('DOMContentLoaded', () => {
             isImageTouch = false;
             const dx = e.changedTouches[0].clientX - touchStartX;
             const dy = e.changedTouches[0].clientY - touchStartY2;
+            if (infoMode) {
+                // On phones a tap outside the panel (on the photo) closes the
+                // reading view. Photo navigation stays locked while it is open.
+                if (mobileInfoQuery.matches && Math.abs(dx) <= TAP_SLOP && Math.abs(dy) <= TAP_SLOP) {
+                    closeInfo();
+                }
+                return;
+            }
             const threshold = 50; // px
             if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > threshold) {
                 if (dx < 0) {
@@ -263,6 +276,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     imageNavPrev && imageNavPrev(); // swipe right -> prev
                 }
             }
+        });
+
+        mainDisplay.addEventListener('touchcancel', () => {
+            isImageTouch = false;
         });
 
         // --- Neighbour photo peeks ----------------------------------------
@@ -615,6 +632,14 @@ document.addEventListener('DOMContentLoaded', () => {
         // project list. Keeping the flag until touchend stops a stale swipe from
         // moving the list when a gallery name is tapped.
         let galleryGestureIgnored = false;
+        // Info view touch dismissal (phones): remember where the gesture began
+        // so a downward swipe from the top of the text, or a tap outside the
+        // reading column, closes the view on touchend.
+        let infoGestureActive = false;
+        let infoGestureStartX = 0;
+        let infoGestureStartY = 0;
+        let infoGestureTarget = null;
+        let infoGestureAtTop = true;
 
         // Wheel event (desktop)
         galleryContainer.addEventListener('wheel', (e) => {
@@ -642,7 +667,20 @@ document.addEventListener('DOMContentLoaded', () => {
         galleryContainer.addEventListener('touchstart', (e) => {
             // Anything in the nav (About, gallery names, Back) is its own control.
             galleryGestureIgnored = !!e.target.closest('#gallery-nav');
-            if (infoMode || galleryGestureIgnored) {
+            if (infoMode) {
+                swipeMoved = false;
+                infoGestureActive = e.touches.length > 0;
+                if (infoGestureActive) {
+                    infoGestureStartX = e.touches[0].clientX;
+                    infoGestureStartY = e.touches[0].clientY;
+                    infoGestureTarget = e.target;
+                    const content = activeInfoContent();
+                    infoGestureAtTop = !content || content.scrollTop <= 0;
+                }
+                return;
+            }
+            infoGestureActive = false;
+            if (galleryGestureIgnored) {
                 swipeMoved = false;
                 return;
             }
@@ -659,7 +697,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const dx = e.touches[0].clientX - swipeStartX;
             const dy = e.touches[0].clientY - swipeStartY;
             // Past a small tap threshold this is a swipe: suppress the title click
-            if (!swipeMoved && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
+            if (!swipeMoved && (Math.abs(dx) > TAP_SLOP || Math.abs(dy) > TAP_SLOP)) {
                 swipeMoved = true;
             }
             if (swipeMoved) {
@@ -668,7 +706,31 @@ document.addEventListener('DOMContentLoaded', () => {
         }, { passive: false });
 
         galleryContainer.addEventListener('touchend', (e) => {
-            if (infoMode || galleryGestureIgnored) {
+            if (infoMode || infoGestureActive) {
+                if (infoGestureActive && e.changedTouches.length > 0) {
+                    const startX = infoGestureStartX;
+                    const startY = infoGestureStartY;
+                    const target = infoGestureTarget;
+                    const atTop = infoGestureAtTop;
+                    infoGestureActive = false;
+                    infoGestureTarget = null;
+                    swipeMoved = false;
+                    if (infoMode && mobileInfoQuery.matches) {
+                        const dx = e.changedTouches[0].clientX - startX;
+                        const dy = e.changedTouches[0].clientY - startY;
+                        const tapped = Math.abs(dx) <= TAP_SLOP && Math.abs(dy) <= TAP_SLOP;
+                        if (tapped) {
+                            const content = activeInfoContent();
+                            const insideContent = content && target && content.contains(target);
+                            const onBack = target && target.closest && target.closest('#back');
+                            if (!insideContent && !onBack) closeInfo();
+                        } else if (atTop && dy > INFO_DISMISS_SWIPE && Math.abs(dy) > Math.abs(dx)) {
+                            closeInfo();
+                        }
+                    }
+                    galleryGestureIgnored = false;
+                    return;
+                }
                 galleryGestureIgnored = false;
                 swipeMoved = false;
                 return;
@@ -692,6 +754,8 @@ document.addEventListener('DOMContentLoaded', () => {
         galleryContainer.addEventListener('touchcancel', () => {
             galleryGestureIgnored = false;
             swipeMoved = false;
+            infoGestureActive = false;
+            infoGestureTarget = null;
         });
 
         // Switch to a project by index, clamped to the list bounds. The wheel,
@@ -998,6 +1062,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 finishPanelTransition();
             }
         });
+
+        function activeInfoContent() {
+            return infoMode === 'project' ? projectInfo : aboutText;
+        }
 
         function renderProjectInfo(project) {
             projectInfoTitle.textContent = project['project-title'] || '';
