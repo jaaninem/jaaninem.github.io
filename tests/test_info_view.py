@@ -351,6 +351,43 @@ def test_info_view_mobile_dismissal() -> None:
     print("all mobile info view dismissal checks passed")
 
 
+def test_accent_color() -> None:
+    """Links and the selection bar must share the accent token."""
+    if not find_browser():
+        skip_without_browser()
+
+    with BrowserSession(ROOT) as session:
+        session.wait(400)
+        observed = session.js("""(() => {
+            const root = getComputedStyle(document.documentElement);
+            const link = document.querySelector('#about-text a');
+            const bar = document.getElementById('cursor-line');
+            const probe = document.createElement('div');
+            probe.style.backgroundColor = 'color-mix(in srgb, var(--accent-color) 60%, transparent)';
+            document.body.appendChild(probe);
+            const result = {
+                token: root.getPropertyValue('--accent-color').trim().toLowerCase(),
+                link: getComputedStyle(link).color,
+                bar: getComputedStyle(bar).backgroundColor,
+                expectedBar: getComputedStyle(probe).backgroundColor,
+            };
+            probe.remove();
+            return result;
+        })()""")
+        assert observed["token"] == "#0040ff", (
+            f"the accent token should be the dark blue base: {observed}"
+        )
+        assert observed["link"] == "rgb(0, 64, 255)", (
+            f"hyperlinks should use the solid accent color: {observed}"
+        )
+        assert observed["bar"] == observed["expectedBar"], (
+            f"the selection bar should mix the accent color at 60%: {observed}"
+        )
+        assert not session.exceptions, f"the page raised errors: {session.exceptions}"
+
+    print("accent color checks passed")
+
+
 def note_line_count(session: BrowserSession, text: str) -> int:
     """Render ``text`` in the project note and return its rendered line count."""
     return session.js(f"""(() => {{
@@ -590,3 +627,4 @@ if __name__ == "__main__":
     test_info_view_mobile_layout()
     test_about_button_uses_real_bold_face()
     test_info_view_mobile_dismissal()
+    test_accent_color()

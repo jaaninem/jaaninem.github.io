@@ -13,6 +13,7 @@
     --project-title-font-size: var(--project-title-font-size-base);
     --project-title-height: calc(var(--project-title-font-size) * 1.3333); /* Row height / scroll step, derived from the font size */
     --gallery-mobile-font-scale: 0.7; /* Scale factor for gallery-container text on mobile (1 = unchanged) */
+    --accent-color: #0040ff; /* shared highlight for links and the selection bar */
     --gallery-container-width: 25vw; /* Width of the gallery container */
     --gallery-container-mobile-height: 25dvh; /* Height of the gallery container on mobile */
     --gallery-container-info-width: clamp(360px, 45vw, 640px); /* Width of the gallery container when the info view is open */
@@ -442,7 +443,7 @@ body {
 
 #about-text a,
 #project-info a {
-    color: #ae00ff;
+    color: var(--accent-color);
 }
 
 #project-info-title {
@@ -743,7 +744,7 @@ body {
     top: 50%;
     transform: translateY(-50%);
     height: 3px;
-    background-color: rgba(0, 64, 255, 0.6);
+    background-color: color-mix(in srgb, var(--accent-color) 60%, transparent);
     pointer-events: none;
     z-index: 0; /* Ensure it's below text but above background */
 

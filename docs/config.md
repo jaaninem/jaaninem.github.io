@@ -88,6 +88,7 @@ Defined in `:root` in `assets/css/styles.css`; the mobile overrides sit in the `
 | `--project-title-font-size` | `var(--project-title-font-size-base)` | Title size; on mobile it is 0.7 times the base |
 | `--project-title-height` | `calc(var(--project-title-font-size) * 1.3333)` | Row height and scroll step of the project list |
 | `--gallery-mobile-font-scale` | `0.7` | Scale applied to gallery text on mobile |
+| `--accent-color` | `#0040ff` | Base color of the project selection bar (mixed at 60% with transparent) and hyperlinks in the About and project info text |
 | `--gallery-container-width` | `25vw` | Width of the left panel |
 | `--gallery-container-mobile-height` | `25dvh` | Height of the gallery panel on mobile |
 | `--gallery-container-info-width` | `clamp(360px, 45vw, 640px)` | Gallery width while the info view is open (desktop) |
